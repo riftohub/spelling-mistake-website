@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spelling Checker</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f0f4f7;
+        margin: 0;
+        transition: background 0.3s;
+    }
+
+    header {
+        display: flex;
+        justify-content: flex-start;
+        align-items: center;
+        padding: 20px;
+        background-color: #007bff;
+        color: white;
+        gap: 10px;
+    }
+
+    header h1 {
+        margin: 0;
+        font-size: 52px;
+        color: white;
+    }
+
+    input[type="text"] {
+        padding: 18px;
+        font-size: 52px;
+        border-radius: 52px;
+        border: none;
+        width: 500px;
+        margin-left: 28px;
+        outline: none;
+    }
+
+    button {
+        display: none;
+        padding: 8px 12px;
+        font-size: 40px;
+        border-radius: 52px;
+        border: none;
+        background-color: #0056b3;
+        color: white;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background-color: #003d80;
+    }
+
+    #result {
+        margin: 20px;
+        font-size: 18px;
+    }
+
+    #correctWordsList {
+        margin: 20px;
+        font-size: 33px;
+        /* color: green; */
+    }
+
+    #correctWordsList ul {
+        padding-left: 20px;
+    }
+
+    /* Animation classes */
+    .correct-anim {
+        animation: correctFlash 0.3s ease;
+    }
+
+    .wrong-anim {
+        animation: wrongFlash 0.3s ease;
+    }
+
+    @keyframes correctFlash {
+        0% { background-color: #f0f4f7; }
+        50% { background-color: #d4edda; }
+        100% { background-color: #f0f4f7; }
+    }
+
+    @keyframes wrongFlash {
+        0% { background-color: #f0f4f7; }
+        50% { background-color: #f8d7da; transform: translateX(-5px); }
+        75% { transform: translateX(5px); }
+        100% { background-color: #f0f4f7; transform: translateX(0); }
+    }
+</style>
+</head>
+<body>
+<header>
+    <h1>Spelling Checker</h1>
+    <input type="text" id="wordInput" placeholder="Type a word">
+    <button id="submitBtn">Submit</button>
+    
+</header>
+
+<div id="result"></div>
+<div id="correctWordsList"></div>
+
+<script>
+const correctWordsTyped = [];
+const input = document.getElementById("wordInput");
+const button = document.getElementById("submitBtn");
+const result = document.getElementById("result");
+const correctListDiv = document.getElementById("correctWordsList");
+
+// --- Sound functions ---
+function playCorrectSound() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.type = 'sine';
+    o.frequency.value = 600; // frequency in Hz
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.2);
+    o.stop(ctx.currentTime + 0.2);
+}
+
+function playWrongSound() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.type = 'square';
+    o.frequency.value = 200; // low buzz
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.3);
+    o.stop(ctx.currentTime + 0.3);
+}
+
+// --- Check word spelling ---
+async function checkSpelling() {
+    const word = input.value.trim().toLowerCase();
+    if (word === "") {
+        showResult("Please enter a word!", "orange");
+        return;
+    }
+
+    try {
+        const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`);
+        if (response.ok) {
+            // Correct word
+            showResult("Correct ✅", "green");
+            playCorrectSound();
+
+            if (!correctWordsTyped.includes(word)) {
+                correctWordsTyped.push(word);
+                updateCorrectWordsList();
+            }
+        } else {
+            // Wrong word
+            showResult("Wrong ❌", "red");
+            playWrongSound();
+        }
+    } catch (error) {
+        showResult("Error checking word.", "orange");
+    }
+
+    input.value = "";
+}
+
+function showResult(message, color) {
+    result.textContent = message;
+    result.style.color = color;
+
+    // Add animation
+    if(color === "green") {
+        document.body.classList.add("correct-anim");
+        setTimeout(() => document.body.classList.remove("correct-anim"), 300);
+    } else if(color === "red") {
+        document.body.classList.add("wrong-anim");
+        setTimeout(() => document.body.classList.remove("wrong-anim"), 300);
+    }
+}
+
+function updateCorrectWordsList() {
+    // Create a bullet list
+    let html = "<u>Correct Words Typed:</u><ul>";
+    correctWordsTyped.forEach(word => {
+        html += `<li>${word}</li>`;
+    });
+    html += "</ul>";
+    correctListDiv.innerHTML = html;
+}
+
+// Click submit button
+button.addEventListener("click", checkSpelling);
+
+// Press Enter key
+input.addEventListener("keydown", function(event) {
+    if(event.key === "Enter") {
+        checkSpelling();
+    }
+});
+</script>
+</body>
+</html>
